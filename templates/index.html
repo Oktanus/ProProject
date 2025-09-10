@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang='tr'>
+<head>
+    <meta charset='utf-8'>
+    <meta name='viewport' content='width=device-width,initial-scale=1'>
+    <title>Hastalık Teşhis Sistemi</title>
+    <style>
+        body {
+            font-family: system-ui, 'Segoe UI', Roboto, Arial, sans-serif;
+            max-width: 820px;
+            margin: 40px auto;
+            padding: 0 16px;
+            background-color: #f8f9fa;
+        }
+        
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            color: #2c5530;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        
+        .description {
+            text-align: center;
+            color: #666;
+            margin-bottom: 25px;
+        }
+        
+        textarea {
+            width: 100%;
+            min-height: 90px;
+            padding: 15px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 14px;
+            resize: vertical;
+            box-sizing: border-box;
+        }
+        
+        textarea:focus {
+            border-color: #2c5530;
+            outline: none;
+        }
+        
+        .buttons {
+            margin: 15px 0;
+        }
+        
+        button {
+            background: #2c5530;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-right: 10px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        
+        button:hover {
+            background: #1e3a22;
+        }
+        
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        
+        #reset {
+            background: #6c757d;
+        }
+        
+        #reset:hover {
+            background: #5a6268;
+        }
+        
+        .results-box {
+            margin-top: 25px;
+            padding: 20px;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            background: #fafafa;
+        }
+        
+        .section {
+            margin-bottom: 20px;
+        }
+        
+        .section:last-child {
+            margin-bottom: 0;
+        }
+        
+        .section-title {
+            font-weight: 600;
+            color: #2c5530;
+            margin-bottom: 8px;
+        }
+        
+        ul {
+            margin: 8px 0 0 18px;
+            padding: 0;
+        }
+        
+        li {
+            margin-bottom: 4px;
+            color: #495057;
+        }
+        
+        #pred {
+            margin-top: 15px;
+            padding: 12px;
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            border-radius: 6px;
+            font-weight: 600;
+            color: #155724;
+            text-align: center;
+        }
+        
+        #q {
+            font-weight: 600;
+            margin-top: 20px;
+            color: #2c5530;
+            font-size: 16px;
+        }
+        
+        .question-buttons {
+            margin-top: 15px;
+            text-align: center;
+        }
+        
+        #yes, #no {
+            margin: 0 10px;
+            padding: 12px 25px;
+            font-size: 16px;
+        }
+        
+        #yes {
+            background: #28a745;
+        }
+        
+        #yes:hover {
+            background: #218838;
+        }
+        
+        #no {
+            background: #dc3545;
+        }
+        
+        #no:hover {
+            background: #c82333;
+        }
+        
+        #msg {
+            color: #d73527;
+            margin-top: 15px;
+            padding: 10px;
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            border-radius: 6px;
+            display: none;
+        }
+        
+        #msg.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Hastalığım Ne?</h1>
+        <p class="description">Şikayetlerinizi detaylı bir şekilde yazın. Sistem size sorular soracak ve hastalığınızı tahmin etmeye çalışacak.</p>
+        
+        <textarea id='t' placeholder='Örn: Nefes darlığı ve göğüste sıkışma hissediyorum, özellikle gece öksürük oluyor...'></textarea>
+        
+        <div class="buttons">
+            <button id='start'>Analiz Başlat</button>
+            <button id='reset' style='display:none'>Yeniden Başla</button>
+        </div>
+        
+        <div class="results-box" id='box'>
+            <div class="section">
+                <div class="section-title">Olası Hastalıklar:</div>
+                <ul id='dl'></ul>
+            </div>
+            
+            <div class="section">
+                <div class="section-title">Çıkarılan Semptomlar:</div>
+                <ul id='extracted'></ul>
+            </div>
+            
+            <div id='pred'></div>
+            
+            <div id='q'></div>
+            
+            <div class="question-buttons" id='btns' style='display:none'>
+                <button id='yes'>Evet</button>
+                <button id='no'>Hayır</button>
+            </div>
+            
+            <div id='msg'></div>
+            
+            <div id="precautions-box" class="section" style="display:none">
+                <div class="section-title">Tavsiyeler:</div>
+                <pre id="precautions-text" style="white-space:pre-line; font-size:15px; color:#2c5530; background:#f4f8f4; border-radius:8px; padding:10px;"></pre>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let sid = null;
+        const t = document.getElementById('t');
+        const dl = document.getElementById('dl');
+        const q = document.getElementById('q');
+        const btns = document.getElementById('btns');
+        const msg = document.getElementById('msg');
+        const start = document.getElementById('start');
+        const reset = document.getElementById('reset');
+        const precautionsBox = document.getElementById('precautions-box');
+        const precautionsText = document.getElementById('precautions-text');
+
+        function setDiseases(list) {
+            dl.innerHTML = '';
+            (list || []).forEach(n => {
+                const li = document.createElement('li');
+                li.textContent = n;
+                dl.appendChild(li);
+            });
+        }
+
+        function setDiseasesWithProbs(list) {
+            dl.innerHTML = '';
+            (list || []).forEach(n => {
+                const li = document.createElement('li');
+                li.textContent = `${n.name} (${(n.prob * 100).toFixed(1)}%)`;
+                dl.appendChild(li);
+            });
+        }
+
+        function setExtractedSymptoms(list) {
+            const es = document.getElementById('extracted');
+            if (es) {
+                es.innerHTML = '';
+                (list || []).forEach(s => {
+                    const li = document.createElement('li');
+                    li.textContent = s;
+                    es.appendChild(li);
+                });
+            }
+        }
+
+        function setPrediction(pred, precautions) {
+            const p = document.getElementById('pred');
+            if (p) {
+                p.innerHTML = pred ? `<strong>Tahmin Edilen Hastalık:</strong> ${pred}` : '';
+                p.style.display = pred ? 'block' : 'none';
+            }
+            // Tavsiyeler
+            const box = document.getElementById('precautions-box');
+            const txt = document.getElementById('precautions-text');
+            if (box && txt) {
+                if (precautions && precautions.length > 0) {
+                    txt.textContent = precautions.join('\n');
+                    box.style.display = 'block';
+                } else {
+                    txt.textContent = '';
+                    box.style.display = 'none';
+                }
+            }
+        }
+
+        function setQuestion(text) {
+            q.textContent = text || '';
+            btns.style.display = text ? 'block' : 'none';
+        }
+
+        function showMessage(text, isError = true) {
+            msg.textContent = text;
+            msg.className = isError ? 'show error' : 'show';
+            if (text) {
+                setTimeout(() => {
+                    msg.classList.remove('show');
+                }, 5000);
+            }
+        }
+
+        async function begin() {
+            showMessage('');
+            dl.innerHTML = '';
+            setQuestion('');
+            btns.style.display = 'none';
+            start.disabled = true;
+            
+            try {
+                const res = await fetch('/session/start', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: t.value || '' })
+                });
+                
+                const j = await res.json();
+                
+                if (!res.ok) {
+                    showMessage(j.detail || 'Bir hata oluştu');
+                    return;
+                }
+                
+                if (j.lowInput) {
+                    showMessage(`Şikayetlerinizi daha detaylı yazmanız gerekiyor. Minimum güven: ${j.minConfidence || 0.10}`);
+                }
+                
+                sid = j.sessionId;
+                
+                // Mevcut Flask API'sine uyumlu hale getir
+                if (j.diseaseProbs) {
+                    setDiseasesWithProbs(j.diseaseProbs);
+                } else {
+                    setDiseases(j.diseases || []);
+                }
+                
+                setExtractedSymptoms(j.extractedSymptoms);
+                setPrediction(j.prediction, j.precautions);
+                setQuestion(j.question);
+                reset.style.display = 'inline-block';
+                
+                if (j.done && j.prediction) {
+                    setTimeout(() => setPrediction(j.prediction, j.precautions), 100);
+                }
+            } catch (e) {
+                showMessage('Bağlantı hatası oluştu.');
+            } finally {
+                start.disabled = false;
+            }
+        }
+
+        async function answer(v) {
+            if (!sid) return;
+            showMessage('');
+            
+            try {
+                const res = await fetch('/session/answer', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sessionId: sid, yes: v })
+                });
+                
+                const j = await res.json();
+                
+                if (!res.ok) {
+                    showMessage(j.detail || 'Bir hata oluştu');
+                    return;
+                }
+                
+                // Mevcut Flask API'sine uyumlu hale getir
+                if (j.diseaseProbs) {
+                    setDiseasesWithProbs(j.diseaseProbs);
+                } else {
+                    setDiseases(j.diseases || []);
+                }
+                
+                setExtractedSymptoms(j.extractedSymptoms);
+                setPrediction(j.prediction, j.precautions);
+                setQuestion(j.question);
+                
+                if (j.done) {
+                    btns.style.display = 'none';
+                    if (j.prediction) {
+                        setTimeout(() => setPrediction(j.prediction, j.precautions), 100);
+                        if (j.maxQuestionsReached) {
+                            showMessage('7 soru tamamlandı. Güven eşiği geçilemedi ama en olası hastalık tahmin edildi.');
+                        }
+                    }
+                }
+            } catch (e) {
+                showMessage('Bir hata oluştu.');
+            }
+        }
+
+        function resetForm() {
+            sid = null;
+            t.value = '';
+            dl.innerHTML = '';
+            document.getElementById('extracted').innerHTML = '';
+            setPrediction('');
+            setQuestion('');
+            btns.style.display = 'none';
+            showMessage('');
+            reset.style.display = 'none';
+        }
+
+        // Event listeners
+        start.addEventListener('click', begin);
+        document.getElementById('yes').addEventListener('click', () => answer(true));
+        document.getElementById('no').addEventListener('click', () => answer(false));
+        reset.addEventListener('click', resetForm);
+        
+        // Enter tuşu ile başlatma
+        t.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter' && e.ctrlKey) {
+                begin();
+            }
+        });
+    </script>
+</body>
+</html>
